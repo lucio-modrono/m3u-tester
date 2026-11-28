@@ -1,0 +1,10 @@
+services:
+  m3u-scanner:
+    build: .
+    container_name: m3u-scanner
+    environment:
+      M3U_URL: "${M3U_URL:?Define M3U_URL en el entorno o en .env}"
+      CHANNEL_DURATION_SECONDS: "${CHANNEL_DURATION_SECONDS:-300}"
+      SCAN_INTERVAL_SECONDS: "${SCAN_INTERVAL_SECONDS:-3600}"
+    restart: unless-stopped
+    stop_grace_period: 15s
