@@ -115,6 +115,16 @@ while not stopping:
                 "-hide_banner",
                 "-nostdin",
                 "-loglevel", "warning",
+                # Opciones del protocolo HTTP: reconectar tras cortes
+                # y limitar cuánto puede quedar esperando una lectura.
+                "-xerror", 
+                "-fflags", "+genpts+discardcorrupt", 
+                "-avoid_negative_ts", "auto",
+                "-reconnect", "1",
+                "-reconnect_at_eof", "1",
+                "-reconnect_streamed", "1",
+                "-reconnect_delay_max", "10",
+                "-rw_timeout", "15000000",
                 "-i", channel["url"],
                 "-t", str(channel_seconds),
                 "-map", "0",
