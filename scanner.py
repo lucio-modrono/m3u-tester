@@ -117,7 +117,7 @@ while not stopping:
                 "-loglevel", "warning",
                 # Opciones del protocolo HTTP: reconectar tras cortes
                 # y limitar cuánto puede quedar esperando una lectura.
-                "-xerror", 
+                # "-xerror", 
                 "-fflags", "+genpts+discardcorrupt", 
                 "-avoid_negative_ts", "auto",
                 "-reconnect", "1",
