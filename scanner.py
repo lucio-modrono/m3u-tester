@@ -133,13 +133,31 @@ while not stopping:
             ]
 
             try:
+                started_at = time.monotonic()
                 active_process = subprocess.Popen(command)
-                return_code = active_process.wait()
-                active_process = None
-                log(
-                    f"Fin de prueba — canal: {channel['name']} — "
-                    f"código FFmpeg: {return_code}"
-                )
+                
+                try:
+                    active_process.wait(timeout=channel_seconds)
+                    log(
+                        f"FFmpeg terminó antes del límite — canal: {channel['name']} — "
+                        f"código: {active_process.returncode}"
+                    )
+                except subprocess.TimeoutExpired:
+                    log(f"Tiempo de prueba agotado; deteniendo FFmpeg — canal: {channel['name']}")
+                    active_process.terminate()
+                    try:
+                        active_process.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        active_process.kill()
+                        active_process.wait()
+                finally:
+                    elapsed = int(time.monotonic() - started_at)
+                    minutes, seconds = divmod(elapsed, 60)
+                    log(
+                        f"Fin de prueba — canal: {channel['name']} — "
+                        f"duración: {minutes}:{seconds:02d}"
+                    )
+                    active_process = None
             except Exception as exc:
                 active_process = None
                 log(f"Error probando {channel['name']}: {exc}")
