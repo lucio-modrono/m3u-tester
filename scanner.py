@@ -1,76 +1,7 @@
-import os
-import signal
-import subprocess
-import time
-import urllib.request
-
-m3u_urls = [
-    url.strip()
-    for url in os.environ["M3U_URLS"].split(",")
-    if url.strip()
-]
-channel_seconds = int(os.getenv("CHANNEL_DURATION_SECONDS", "300"))
-interval_seconds = int(os.getenv("SCAN_INTERVAL_SECONDS", "3600"))
-
-if not m3u_urls:
-    raise ValueError("M3U_URLS debe contener al menos una URL")
-if channel_seconds <= 0 or interval_seconds < 0:
-    raise ValueError(
-        "CHANNEL_DURATION_SECONDS debe ser > 0 y "
-        "SCAN_INTERVAL_SECONDS debe ser >= 0"
-    )
-
-stopping = False
-active_process = None
-
-
-def log(message):
-    print(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] {message}", flush=True)
-
-
-def stop_handler(signum, frame):
-    global stopping
-    stopping = True
-    if active_process and active_process.poll() is None:
-        active_process.terminate()
-
-
-signal.signal(signal.SIGTERM, stop_handler)
-signal.signal(signal.SIGINT, stop_handler)
-
-
-def load_channels(m3u_url):
-    request = urllib.request.Request(
-        m3u_url,
-        headers={"User-Agent": "M3U-channel-scanner/1.0"},
-    )
-    with urllib.request.urlopen(request, timeout=30) as response:
-        text = response.read().decode("utf-8-sig", errors="replace")
-
-    channels = []
-    channel_name = None
-
-    for line in text.splitlines():
-        line = line.strip()
-        if not line:
-            continue
-
-        if line.startswith("#EXTINF:"):
-            # El nombre habitual está después de la última coma.
-            channel_name = line.rsplit(",", 1)[-1].strip()
-            if not channel_name:
-                channel_name = "Sin nombre"
-        elif not line.startswith("#"):
-            channels.append({
-                "name": channel_name or "Sin nombre",
-                "url": line,
-            })
-            channel_name = None
-
-    return channels
-
-
 while not stopping:
+    playlists = []
+
+    # Descargar todas las listas al inicio de cada ciclo.
     for m3u_url in m3u_urls:
         if stopping:
             break
@@ -82,14 +13,28 @@ while not stopping:
             log(f"Lista cargada: {len(channels)} canales")
         except Exception as exc:
             log(f"Error cargando lista {m3u_url}: {exc}")
-            continue
+            channels = []
 
-        for index, channel in enumerate(channels, start=1):
+        playlists.append((m3u_url, channels))
+
+    # Recorrerlas por rondas: primero el canal 1 de cada lista,
+    # después el canal 2 de cada lista, y así sucesivamente.
+    max_channels = max(
+        (len(channels) for _, channels in playlists),
+        default=0,
+    )
+
+    for channel_index in range(max_channels):
+        for m3u_url, channels in playlists:
             if stopping:
                 break
 
+            if channel_index >= len(channels):
+                continue
+
+            channel = channels[channel_index]
             log(
-                f"Probando {index}/{len(channels)} — "
+                f"Probando canal {channel_index + 1}/{len(channels)} — "
                 f"lista: {m3u_url} — canal: {channel['name']} — "
                 f"flujo: {channel['url']}"
             )
